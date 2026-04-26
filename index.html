@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Constructor - AI 2D to 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Model viewer for rendering GLB files -->
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #8b5cf6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0px, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            margin-bottom: 3rem;
+            font-size: 1.1rem;
+            text-align: center;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                flex-direction: row;
+            }
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .upload-area {
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 1rem;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            min-height: 300px;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: var(--primary);
+        }
+
+        #fileInput {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        #previewImage {
+            max-width: 100%;
+            max-height: 300px;
+            display: none;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            z-index: 2;
+            position: relative;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 1.5rem;
+            width: 100%;
+            font-family: inherit;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px var(--accent);
+        }
+
+        .btn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* 3D Viewer Area */
+        .viewer-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            min-height: 400px;
+            position: relative;
+        }
+
+        model-viewer {
+            width: 100%;
+            height: 100%;
+            min-height: 400px;
+            background-color: rgba(0,0,0,0.2);
+            border-radius: 1rem;
+            display: none;
+        }
+
+        .placeholder-text {
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        /* Loading Overlay */
+        .loader-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(5px);
+            border-radius: 1rem;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-left-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        #statusText {
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-bar-container {
+            width: 80%;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            transition: width 0.3s ease;
+        }
+
+        .toggle-container {
+            display: flex;
+            justify-content: center;
+            margin-top: 1rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 0.5rem;
+            padding: 0.25rem;
+        }
+        .toggle-btn {
+            flex: 1;
+            padding: 0.5rem;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 0.25rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+        .toggle-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .links {
+            display: none;
+            margin-top: 1rem;
+            gap: 1rem;
+            justify-content: center;
+        }
+        .links a {
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            padding: 0.5rem 1rem;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 0.5rem;
+            transition: background 0.2s;
+        }
+        .links a:hover {
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>3D Constructor</h1>
+    <p class="subtitle">Turn any 2D image into a high-quality 3D model instantly using AI.</p>
+
+    <div class="container">
+        <!-- Upload Panel -->
+        <div class="panel">
+            <h2 style="margin-bottom: 1rem; font-size: 1.5rem;">1. Upload Image</h2>
+            <div class="upload-area" id="dropZone">
+                <input type="file" id="fileInput" accept="image/*">
+                <div id="uploadPrompt">
+                    <div class="upload-icon">📸</div>
+                    <p style="font-weight: 600; margin-bottom: 0.5rem;">Click or drag image here</p>
+                    <p style="font-size: 0.9rem; color: var(--text-muted);">JPEG, PNG, WEBP</p>
+                </div>
+                <img id="previewImage" alt="Preview">
+            </div>
+
+            <div class="toggle-container">
+                <div class="toggle-btn active" id="modeFast" onclick="setMode('fast')">Fast (Monocular)</div>
+                <div class="toggle-btn" id="modeHQ" onclick="setMode('hq')">High Quality (Multi-view)</div>
+            </div>
+
+            <button class="btn" id="generateBtn" disabled>Generate 3D Model</button>
+        </div>
+
+        <!-- Result Panel -->
+        <div class="panel">
+            <h2 style="margin-bottom: 1rem; font-size: 1.5rem;">2. 3D Result</h2>
+            <div class="viewer-container">
+                <div class="placeholder-text" id="viewerPlaceholder">
+                    <div style="font-size: 4rem; margin-bottom: 1rem; opacity: 0.5;">🧊</div>
+                    <p>Your 3D model will appear here</p>
+                </div>
+                
+                <model-viewer id="modelViewer" 
+                              camera-controls 
+                              auto-rotate 
+                              shadow-intensity="1"
+                              environment-image="neutral"
+                              exposure="1.0">
+                </model-viewer>
+
+                <div class="loader-overlay" id="loader">
+                    <div class="spinner"></div>
+                    <div id="statusText">Processing Image...</div>
+                    <div class="progress-bar-container" id="progressContainer" style="display: none;">
+                        <div class="progress-bar" id="progressBar"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="links" id="downloadLinks">
+                <a id="downloadGlb" href="#" download>📥 Download GLB</a>
+                <a id="downloadObj" href="#" download>📥 Download OBJ</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const previewImage = document.getElementById('previewImage');
+        const uploadPrompt = document.getElementById('uploadPrompt');
+        const generateBtn = document.getElementById('generateBtn');
+        const modelViewer = document.getElementById('modelViewer');
+        const viewerPlaceholder = document.getElementById('viewerPlaceholder');
+        const loader = document.getElementById('loader');
+        const statusText = document.getElementById('statusText');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const downloadLinks = document.getElementById('downloadLinks');
+        
+        let selectedFile = null;
+        let generationMode = 'fast';
+
+        function setMode(mode) {
+            generationMode = mode;
+            document.getElementById('modeFast').classList.toggle('active', mode === 'fast');
+            document.getElementById('modeHQ').classList.toggle('active', mode === 'hq');
+        }
+
+        // Handle File Selection
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        // Drag and drop events
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        function handleFiles(files) {
+            if (files.length > 0) {
+                selectedFile = files[0];
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    previewImage.src = e.target.result;
+                    previewImage.style.display = 'block';
+                    uploadPrompt.style.display = 'none';
+                    generateBtn.disabled = false;
+                };
+                reader.readAsDataURL(selectedFile);
+            }
+        }
+
+        // Handle Generation
+        generateBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            // UI Updates
+            generateBtn.disabled = true;
+            loader.style.display = 'flex';
+            viewerPlaceholder.style.display = 'none';
+            modelViewer.style.display = 'none';
+            downloadLinks.style.display = 'none';
+            
+            if (generationMode === 'fast') {
+                statusText.innerText = "Running Fast Reconstruction (~10s)...";
+                progressContainer.style.display = 'none';
+                
+                try {
+                    const response = await fetch('/convert', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.detail || 'Processing failed');
+                    }
+                    
+                    const data = await response.json();
+                    showResult(data.model_glb_url, data.model_obj_url);
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                    resetUI();
+                }
+
+            } else {
+                // Async High Quality Mode
+                statusText.innerText = "Initializing Multi-View Pipeline...";
+                progressContainer.style.display = 'block';
+                progressBar.style.width = '0%';
+                
+                try {
+                    const startRes = await fetch('/reconstruct', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!startRes.ok) throw new Error("Failed to start job");
+                    
+                    const startData = await startRes.json();
+                    pollJob(startData.job_id);
+                    
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                    resetUI();
+                }
+            }
+        });
+
+        async function pollJob(jobId) {
+            try {
+                const res = await fetch(`/result/${jobId}`);
+                const data = await res.json();
+                
+                if (data.status === 'processing') {
+                    progressBar.style.width = `${data.progress}%`;
+                    
+                    // Update text based on progress
+                    if (data.progress < 20) statusText.innerText = "Removing Background & Preprocessing...";
+                    else if (data.progress < 40) statusText.innerText = "Synthesizing Novel Views (Zero123++)...";
+                    else if (data.progress < 60) statusText.innerText = "Estimating Depth Maps...";
+                    else if (data.progress < 80) statusText.innerText = "Volumetric Fusion (TSDF)...";
+                    else statusText.innerText = "Unwrapping UVs & Texturing...";
+                    
+                    setTimeout(() => pollJob(jobId), 2000);
+                } 
+                else if (data.status === 'completed') {
+                    progressBar.style.width = `100%`;
+                    statusText.innerText = "Complete!";
+                    setTimeout(() => {
+                        showResult(data.results.model_glb_url, data.results.model_obj_url);
+                    }, 500);
+                } 
+                else {
+                    throw new Error(data.error || "Job failed");
+                }
+            } catch (error) {
+                alert("Error during processing: " + error.message);
+                resetUI();
+            }
+        }
+
+        function showResult(glbUrl, objUrl) {
+            loader.style.display = 'none';
+            modelViewer.src = glbUrl;
+            modelViewer.style.display = 'block';
+            
+            document.getElementById('downloadGlb').href = glbUrl;
+            document.getElementById('downloadObj').href = objUrl;
+            downloadLinks.style.display = 'flex';
+            generateBtn.disabled = false;
+        }
+
+        function resetUI() {
+            loader.style.display = 'none';
+            viewerPlaceholder.style.display = 'block';
+            generateBtn.disabled = false;
+        }
+    </script>
+</body>
+</html>
